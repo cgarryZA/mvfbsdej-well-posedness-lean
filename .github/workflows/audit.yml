@@ -7,8 +7,11 @@ name: Audit
 #   ba94c06 with only that audit's configuration added (its Lean is never changed);
 # - /latest/: the latest manuscript, built from the commit CI passed on main.
 #
-# A deploy replaces the whole site, so every run builds both audits. The site's root serves the
-# latest audit as well, so the links and listings that name the root keep working.
+# - /atlas/: a map of the library's declarations (.github/workflows/atlas.yml), built from the
+#   same commit as the latest audit.
+#
+# A deploy replaces the whole site, so every run builds both audits and the map. The site's root
+# serves the latest audit as well, so the links and listings that name the root keep working.
 on:
   workflow_run:
     workflows: [CI]
@@ -130,8 +133,16 @@ jobs:
           path: ${{ runner.temp }}/audit
           retention-days: 7
 
+  atlas:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/atlas.yml
+
+  # The audits are published whether or not the map could be built.
   deploy:
-    needs: build
+    needs: [build, atlas]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -145,7 +156,13 @@ jobs:
           pattern: audit-*
           path: audits
 
-      # /v1/ and /latest/, and the latest audit again at the root.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: atlas
+          path: atlas
+
+      # /v1/ and /latest/, the latest audit again at the root, and the map at /atlas/.
       - name: Assemble the site
         run: |
           mkdir site
@@ -153,6 +170,10 @@ jobs:
           mv audits/audit-latest site/latest
           cp -R site/latest/. site/
           test -f site/v1/audit.json && test -f site/latest/audit.json && test -f site/audit.json
+          if [ -f atlas/index.html ]; then
+            mkdir site/atlas
+            cp atlas/index.html site/atlas/index.html
+          fi
 
       - uses: actions/upload-pages-artifact@v3
         with:

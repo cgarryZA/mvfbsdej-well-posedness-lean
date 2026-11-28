@@ -20,7 +20,14 @@ the Lean statement and proof linked to it, and what is established.
   `audit-v1`: the Lean of commit `ba94c06`, frozen, with its audit configuration (the paper's
   published identity and its claims' source regions pinned at arXiv v1).
 
-The `Audit` workflow rebuilds and republishes both after every push to `main` that passes CI.
+**The map.** [An atlas of the library](https://cgarryza.github.io/mvfbsdej-well-posedness-lean/atlas/):
+every declaration a point, every use a thread, and the paper's theorems starred. Choosing a
+declaration shows its statement, its source, what it uses and what uses it. An edge says that
+Lean's term for one declaration mentions another, not that a declaration states what the paper
+states.
+
+The `Audit` workflow rebuilds and republishes the audits and the map after every push to `main`
+that passes CI.
 An audit records what its author linked, checked and reviewed; it is not an independent
 certification.
 
