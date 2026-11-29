@@ -42,7 +42,7 @@ jobs:
             machinechecked: "0.1.18"
           - audit: latest
             ref: ""
-            machinechecked: "0.1.21"
+            machinechecked: "0.1.30"
     steps:
       - uses: actions/checkout@v5
         with:
