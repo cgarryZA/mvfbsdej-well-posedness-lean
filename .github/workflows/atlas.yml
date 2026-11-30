@@ -61,7 +61,7 @@ jobs:
 
       - name: Fetch the atlas tool
         run: |
-          base=https://raw.githubusercontent.com/cgarryZA/LevyStochCalc/eda7348da852355ad09828a86c905e27418c5dfd/tools/atlas
+          base=https://raw.githubusercontent.com/cgarryZA/LevyStochCalc/b501f00d7c532c09016bbf02dfeb2fa083528f92/tools/atlas
           mkdir -p "$RUNNER_TEMP/atlas-tool"
           for f in AtlasProbe.lean atlas.py viewer.html; do
             curl -sSfL -o "$RUNNER_TEMP/atlas-tool/$f" "$base/$f"
