@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Christian Garry
 -/
 import LevyStochCalc.BSDEJ.ExistenceUniqueness
+import LevyStochCalc.BSDEJ.Linear
 
 /-!
 # The linear backward equation with jumps of the Brownian–Poisson estimate
@@ -108,6 +109,31 @@ structure LinearBSDEJ (D : LevyStochCalc.Driver.LevyDriver.{u, v, w} P d ν)
           - LevyStochCalc.Poisson.Compensated.stochasticIntegral D.N ℱ hℱN
             (fun ω' s e => U s ω' e) U_meas U_prog (marked_sq_int_global_of_vanishing U_vanish U_sq)
             t ω)
+
+namespace LinearBSDEJ
+
+variable {D : LevyStochCalc.Driver.LevyDriver.{u, v, w} P d ν}
+  {ℱ : Filtration ℝ ‹MeasurableSpace Ω›}
+  {hℱW : ∀ j : Fin d, LevyStochCalc.Brownian.IsBrownianFiltration (D.W.W j) ℱ}
+  {hℱN : LevyStochCalc.Poisson.IsPoissonFiltration D.N ℱ}
+  {T : ℝ} {ξ : Ω → ℝ} {φ : Ω → ℝ → ℝ} {Y : ℝ → Ω → ℝ} {Z : ℝ → Ω → (Fin d → ℝ)}
+  {U : ℝ → Ω → E → ℝ}
+
+/-- A solution of the linear backward equation is one in the sense of
+`LevyStochCalc.BSDEJ.Linear.LinearBSDEJ`. -/
+theorem toLinear (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U) :
+    LevyStochCalc.BSDEJ.Linear.LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U :=
+  ⟨h.Z_meas, h.Z_prog, h.Z_vanish, h.Z_sq, h.U_meas, h.U_prog, h.U_vanish, h.U_sq, h.φ_meas,
+    h.φ_prog, h.φ_vanish, h.φ_sq, h.ξ_sq, h.Y_adapted, h.Y_rightCont, h.eqn⟩
+
+/-- A solution in the sense of `LevyStochCalc.BSDEJ.Linear.LinearBSDEJ` solves the linear
+backward equation. -/
+theorem ofLinear (h : LevyStochCalc.BSDEJ.Linear.LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U) :
+    LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U :=
+  ⟨h.Z_meas, h.Z_prog, h.Z_vanish, h.Z_sq, h.U_meas, h.U_prog, h.U_vanish, h.U_sq, h.φ_meas,
+    h.φ_prog, h.φ_vanish, h.φ_sq, h.ξ_sq, h.Y_adapted, h.Y_rightCont, h.eqn⟩
+
+end LinearBSDEJ
 
 /-- `(Y, Z, U)` solves the linear backward equation with jumps over the augmented joint
 filtration `augJoint D` of the driver, with its canonical stochastic integrals. -/

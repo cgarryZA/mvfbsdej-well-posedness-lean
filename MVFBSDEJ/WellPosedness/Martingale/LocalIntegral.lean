@@ -5,6 +5,7 @@ Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.Martingale.BDGOne
 import LevyStochCalc.Martingale.LocalIntegral
+import LevyStochCalc.Ito.CompensatedLocalityCutoff
 
 /-!
 # Local stochastic integrals
@@ -207,14 +208,8 @@ theorem markedEnergy_lt_top_of_abs_le {ψ φ : Ω → ℝ → E → ℝ}
     (hq : ∀ T : ℝ, 0 < T → ∫⁻ ω, ∫⁻ s in Icc (0 : ℝ) T, ∫⁻ e,
       (‖φ ω s e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P < ⊤) :
     ∀ T : ℝ, 0 < T → ∫⁻ ω, ∫⁻ s in Icc (0 : ℝ) T, ∫⁻ e,
-      (‖ψ ω s e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P < ⊤ := by
-  intro T hT
-  refine lt_of_le_of_lt (lintegral_mono fun ω => lintegral_mono fun s =>
-    lintegral_mono fun e => ?_) (hq T hT)
-  gcongr
-  have := h ω s e
-  rw [← Real.norm_eq_abs, ← Real.norm_eq_abs] at this
-  exact_mod_cast this
+      (‖ψ ω s e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P < ⊤ :=
+  LevyStochCalc.Poisson.Compensated.sq_int_global_of_abs_le h hq
 
 /-- **Existence of the local compensated integral.** Along stopping times `τ_k`, nondecreasing in
 `k` and almost surely eventually at least `T`, whose cut-off integrands meet the conditions of the

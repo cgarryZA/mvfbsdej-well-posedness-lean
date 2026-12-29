@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.Stability.Sub
+import LevyStochCalc.BSDEJ.LinearIntegrableDrift
 
 /-!
 # The linear equations with jumps with an integrable drift
@@ -166,28 +167,51 @@ variable {D : LevyStochCalc.Driver.LevyDriver.{u, v, w} P d ν}
   {hℱW : ∀ j : Fin d, LevyStochCalc.Brownian.IsBrownianFiltration (D.W.W j) ℱ}
   {hℱN : LevyStochCalc.Poisson.IsPoissonFiltration D.N ℱ} {T : ℝ}
 
+section Linear
+
+variable {ξ₀ ξ : Ω → ℝ} {b φ : Ω → ℝ → ℝ} {X Y : ℝ → Ω → ℝ} {σ Z : ℝ → Ω → (Fin d → ℝ)}
+  {γ U : ℝ → Ω → E → ℝ}
+
+/-- A solution of the linear forward equation is one in the sense of
+`LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt`. -/
+theorem LinearFSDEJInt.toLinear (h : LinearFSDEJInt D ℱ hℱW hℱN T ξ₀ b X σ γ) :
+    LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt D ℱ hℱW hℱN T ξ₀ b X σ γ :=
+  ⟨h.σ_meas, h.σ_prog, h.σ_vanish, h.σ_sq, h.γ_meas, h.γ_prog, h.γ_vanish, h.γ_sq, h.b_meas,
+    h.b_prog, h.b_vanish, h.b_int, h.X_adapted, h.X_rightCont, h.eqn⟩
+
+/-- A solution in the sense of `LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt` solves the linear
+forward equation. -/
+theorem LinearFSDEJInt.ofLinear
+    (h : LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt D ℱ hℱW hℱN T ξ₀ b X σ γ) :
+    LinearFSDEJInt D ℱ hℱW hℱN T ξ₀ b X σ γ :=
+  ⟨h.σ_meas, h.σ_prog, h.σ_vanish, h.σ_sq, h.γ_meas, h.γ_prog, h.γ_vanish, h.γ_sq, h.b_meas,
+    h.b_prog, h.b_vanish, h.b_int, h.X_adapted, h.X_rightCont, h.eqn⟩
+
+/-- A solution of the linear backward equation is one in the sense of
+`LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt`. -/
+theorem LinearBSDEJInt.toLinear (h : LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U) :
+    LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U :=
+  ⟨h.Z_meas, h.Z_prog, h.Z_vanish, h.Z_sq, h.U_meas, h.U_prog, h.U_vanish, h.U_sq, h.φ_meas,
+    h.φ_prog, h.φ_vanish, h.φ_int, h.Y_adapted, h.Y_rightCont, h.eqn⟩
+
+/-- A solution in the sense of `LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt` solves the linear
+backward equation. -/
+theorem LinearBSDEJInt.ofLinear
+    (h : LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U) :
+    LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U :=
+  ⟨h.Z_meas, h.Z_prog, h.Z_vanish, h.Z_sq, h.U_meas, h.U_prog, h.U_vanish, h.U_sq, h.φ_meas,
+    h.φ_prog, h.φ_vanish, h.φ_int, h.Y_adapted, h.Y_rightCont, h.eqn⟩
+
+end Linear
+
 /-! ### From finite energy to integrable paths -/
 
 /-- **A solution of the linear backward equation with a drift of finite energy has an almost
 surely integrable drift.** -/
 theorem _root_.MVFBSDEJ.WellPosedness.BrownianPoisson.LinearBSDEJ.toInt {ξ : Ω → ℝ}
     {φ : Ω → ℝ → ℝ} {Y : ℝ → Ω → ℝ} {Z : ℝ → Ω → (Fin d → ℝ)} {U : ℝ → Ω → E → ℝ}
-    (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U) : LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U where
-  Z_meas := h.Z_meas
-  Z_prog := h.Z_prog
-  Z_vanish := h.Z_vanish
-  Z_sq := h.Z_sq
-  U_meas := h.U_meas
-  U_prog := h.U_prog
-  U_vanish := h.U_vanish
-  U_sq := h.U_sq
-  φ_meas := h.φ_meas
-  φ_prog := h.φ_prog
-  φ_vanish := h.φ_vanish
-  φ_int := ae_mem_integrablePaths h.φ_meas h.φ_sq
-  Y_adapted := h.Y_adapted
-  Y_rightCont := h.Y_rightCont
-  eqn := h.eqn
+    (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U) : LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.toInt h.toLinear)
 
 /-! ### The forward equation -/
 
@@ -211,73 +235,8 @@ theorem linComb (h₁ : LinearFSDEJInt D ℱ hℱW hℱN T ξ₀₁ b₁ X₁ σ
     (hξ : MemLp (fun ω => a * ξ₀₁ ω + c * ξ₀₂ ω) 2 P) :
     LinearFSDEJ D ℱ hℱW hℱN T (fun ω => a * ξ₀₁ ω + c * ξ₀₂ ω)
       (fun ω s => a * b₁ ω s + c * b₂ ω s) (fun t ω => a * X₁ t ω + c * X₂ t ω)
-      (fun s ω j => a * σ₁ s ω j + c * σ₂ s ω j) (fun s ω e => a * γ₁ s ω e + c * γ₂ s ω e) := by
-  have hσm : ∀ j : Fin d,
-      Measurable (Function.uncurry fun ω s => a * σ₁ s ω j + c * σ₂ s ω j) := fun j =>
-    ((h₁.σ_meas j).const_mul a).add ((h₂.σ_meas j).const_mul c)
-  have hσp : ∀ j : Fin d,
-      Probability.ProgressivelyMeasurable ℱ fun ω s => a * σ₁ s ω j + c * σ₂ s ω j := fun j =>
-    ((continuous_const_mul a).comp_progressivelyMeasurable (mul_zero a) (h₁.σ_prog j)).add
-      ((continuous_const_mul c).comp_progressivelyMeasurable (mul_zero c) (h₂.σ_prog j))
-  have hσv : ∀ ω s, s ∉ Set.Icc (0 : ℝ) T → (fun j => a * σ₁ s ω j + c * σ₂ s ω j) = 0 :=
-    fun ω s hs => by
-      funext j
-      simp [h₁.σ_vanish ω s hs, h₂.σ_vanish ω s hs]
-  have hσq : ∀ j : Fin d, Brownian.Ito.energy P T
-      (fun ω s => a * σ₁ s ω j + c * σ₂ s ω j) ≠ ⊤ := fun j =>
-    Brownian.Ito.energy_add_ne_top ((h₁.σ_meas j).const_mul a) ((h₂.σ_meas j).const_mul c)
-      (Brownian.Ito.energy_const_mul_ne_top (h₁.σ_meas j) (h₁.σ_sq j) a)
-      (Brownian.Ito.energy_const_mul_ne_top (h₂.σ_meas j) (h₂.σ_sq j) c)
-  have hγm : Measurable fun p : Ω × ℝ × E => a * γ₁ p.2.1 p.1 p.2.2 + c * γ₂ p.2.1 p.1 p.2.2 :=
-    (h₁.γ_meas.const_mul a).add (h₂.γ_meas.const_mul c)
-  have hγp : Probability.MarkedProgressivelyMeasurable ℱ
-      fun ω s e => a * γ₁ s ω e + c * γ₂ s ω e :=
-    Poisson.Compensated.markedProgressivelyMeasurable_add
-      (Poisson.Compensated.markedProgressivelyMeasurable_const_mul h₁.γ_prog a)
-      (Poisson.Compensated.markedProgressivelyMeasurable_const_mul h₂.γ_prog c)
-  have hγv : ∀ ω s e, s ∉ Set.Icc (0 : ℝ) T → a * γ₁ s ω e + c * γ₂ s ω e = 0 :=
-    fun ω s e hs => by simp [h₁.γ_vanish ω s e hs, h₂.γ_vanish ω s e hs]
-  have hγq : Poisson.Compensated.markedEnergy P ν T
-      (fun ω s e => a * γ₁ s ω e + c * γ₂ s ω e) ≠ ⊤ :=
-    Poisson.Compensated.markedEnergy_add_ne_top (h₁.γ_meas.const_mul a)
-      (h₂.γ_meas.const_mul c)
-      (Poisson.Compensated.markedEnergy_const_mul_ne_top h₁.γ_meas h₁.γ_sq a)
-      (Poisson.Compensated.markedEnergy_const_mul_ne_top h₂.γ_meas h₂.γ_sq c)
-  refine
-    { σ_meas := hσm
-      σ_prog := hσp
-      σ_vanish := hσv
-      σ_sq := hσq
-      γ_meas := hγm
-      γ_prog := hγp
-      γ_vanish := hγv
-      γ_sq := hγq
-      b_meas := (h₁.b_meas.const_mul a).add (h₂.b_meas.const_mul c)
-      b_prog := ((continuous_const_mul a).comp_progressivelyMeasurable (mul_zero a)
-        h₁.b_prog).add ((continuous_const_mul c).comp_progressivelyMeasurable (mul_zero c)
-        h₂.b_prog)
-      b_vanish := fun ω s hs => by simp [h₁.b_vanish ω s hs, h₂.b_vanish ω s hs]
-      b_sq := hb
-      ξ₀_sq := hξ
-      X_adapted := fun t => ((h₁.X_adapted t).const_mul a).add ((h₂.X_adapted t).const_mul c)
-      X_rightCont := fun ω t =>
-        ((h₁.X_rightCont ω t).const_mul a).add ((h₂.X_rightCont ω t).const_mul c)
-      eqn := ?_ }
-  intro t ht
-  have hW := multidimStochasticIntegral_linComb_ae D.W hℱW a c h₁.σ_meas h₂.σ_meas
-    h₁.σ_prog h₂.σ_prog (sq_int_global_of_vanishing h₁.σ_vanish h₁.σ_sq)
-    (sq_int_global_of_vanishing h₂.σ_vanish h₂.σ_sq) hσm hσp
-    (sq_int_global_of_vanishing hσv hσq) t
-  have hN := compensatedIntegral_linComb_ae D.N hℱN (φ₁ := fun ω s e => γ₁ s ω e)
-    (φ₂ := fun ω s e => γ₂ s ω e) a c h₁.γ_meas h₂.γ_meas h₁.γ_prog h₂.γ_prog
-    (marked_sq_int_global_of_vanishing h₁.γ_vanish h₁.γ_sq)
-    (marked_sq_int_global_of_vanishing h₂.γ_vanish h₂.γ_sq) hγm hγp
-    (marked_sq_int_global_of_vanishing hγv hγq) t
-  filter_upwards [h₁.eqn t ht, h₂.eqn t ht, hW, hN,
-    ae_setIntegral_linComb_of_integrableOn a c h₁.b_int h₂.b_int
-      (Set.Icc_subset_Icc le_rfl ht.2)] with ω e₁ e₂ eW eN eb
-  rw [e₁, e₂, eb, eW, eN]
-  ring
+      (fun s ω j => a * σ₁ s ω j + c * σ₂ s ω j) (fun s ω e => a * γ₁ s ω e + c * γ₂ s ω e) :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt.linComb h₁.toLinear h₂.toLinear a c hb hξ)
 
 /-- **The difference of two solutions of the linear forward equation** solves the linear forward
 equation of `LinearFSDEJ` with the differenced initial value, drift, diffusion vector and jump
@@ -289,10 +248,8 @@ theorem sub (h₁ : LinearFSDEJInt D ℱ hℱW hℱN T ξ₀₁ b₁ X₁ σ₁ 
     (hξ : MemLp (fun ω => ξ₀₁ ω - ξ₀₂ ω) 2 P) :
     LinearFSDEJ D ℱ hℱW hℱN T (fun ω => ξ₀₁ ω - ξ₀₂ ω) (fun ω s => b₁ ω s - b₂ ω s)
       (fun t ω => X₁ t ω - X₂ t ω) (fun s ω j => σ₁ s ω j - σ₂ s ω j)
-      (fun s ω e => γ₁ s ω e - γ₂ s ω e) := by
-  simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using
-    h₁.linComb h₂ 1 (-1) (by simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using hb)
-      (by simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using hξ)
+      (fun s ω e => γ₁ s ω e - γ₂ s ω e) :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt.sub h₁.toLinear h₂.toLinear hb hξ)
 
 /-- **The initial difference of two solutions of the linear forward equation is square
 integrable** when the drift difference has finite energy on `[0, T]` and the difference at the
@@ -302,37 +259,8 @@ theorem memLp_initial_sub (h₁ : LinearFSDEJInt D ℱ hℱW hℱN T ξ₀₁ b�
     (h₂ : LinearFSDEJInt D ℱ hℱW hℱN T ξ₀₂ b₂ X₂ σ₂ γ₂) (hT : 0 ≤ T)
     (hb : Brownian.Ito.energy P T (fun ω s => b₁ ω s - b₂ ω s) ≠ ⊤)
     (hX : MemLp (fun ω => X₁ T ω - X₂ T ω) 2 P) :
-    MemLp (fun ω => ξ₀₁ ω - ξ₀₂ ω) 2 P := by
-  have hA : MemLp (fun ω => ∫ s in Set.Icc (0 : ℝ) T, (b₁ ω s - b₂ ω s)) 2 P :=
-    Ito.SecondMoment.memLp_two_setIntegral (h₁.b_meas.sub h₂.b_meas) hT hb.lt_top
-  have hW : ∀ {σ : ℝ → Ω → (Fin d → ℝ)}
-      (hm : ∀ j : Fin d, Measurable (Function.uncurry fun ω s => σ s ω j))
-      (hp : ∀ j : Fin d, Probability.ProgressivelyMeasurable ℱ fun ω s => σ s ω j)
-      (hq : ∀ (j : Fin d) (T' : ℝ), 0 < T' →
-        ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T', (‖σ s ω j‖₊ : ℝ≥0∞) ^ 2 ∂volume ∂P < ⊤),
-      MemLp (Brownian.Multidim.MultidimBrownianMotion.stochasticIntegral D.W ℱ hℱW σ hm hp hq
-        T) 2 P := fun hm hp hq =>
-    memLp_finsetSum Finset.univ fun i _ =>
-      Brownian.Ito.stochasticIntegralBrownian_memLp (D.W.W i) ℱ (hℱW i) _ (hm i) (hp i) (hq i) T
-  have hN : ∀ {γ : ℝ → Ω → E → ℝ} (hm : Measurable fun p : Ω × ℝ × E => γ p.2.1 p.1 p.2.2)
-      (hp : Probability.MarkedProgressivelyMeasurable ℱ fun ω s e => γ s ω e)
-      (hq : ∀ T' : ℝ, 0 < T' → ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T', ∫⁻ e,
-        (‖γ s ω e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P < ⊤),
-      MemLp (Poisson.Compensated.stochasticIntegral D.N ℱ hℱN (fun ω' s e => γ s ω' e) hm hp hq
-        T) 2 P := fun hm hp hq =>
-    Poisson.Compensated.stochasticIntegral_memLp D.N ℱ hℱN _ hm hp hq T
-  refine ((((hX.sub hA).sub ((hW h₁.σ_meas h₁.σ_prog
-    (sq_int_global_of_vanishing h₁.σ_vanish h₁.σ_sq)).sub (hW h₂.σ_meas h₂.σ_prog
-    (sq_int_global_of_vanishing h₂.σ_vanish h₂.σ_sq)))).sub ((hN h₁.γ_meas h₁.γ_prog
-    (marked_sq_int_global_of_vanishing h₁.γ_vanish h₁.γ_sq)).sub (hN h₂.γ_meas h₂.γ_prog
-    (marked_sq_int_global_of_vanishing h₂.γ_vanish h₂.γ_sq))))).ae_eq ?_
-  have hI := ae_setIntegral_linComb_of_integrableOn 1 (-1) h₁.b_int h₂.b_int
-    (subset_refl (Set.Icc (0 : ℝ) T))
-  simp only [one_mul, neg_one_mul, ← sub_eq_add_neg] at hI
-  filter_upwards [h₁.eqn T ⟨hT, le_rfl⟩, h₂.eqn T ⟨hT, le_rfl⟩, hI] with ω e₁ e₂ eI
-  simp only [Pi.sub_apply]
-  rw [eI]
-  linarith
+    MemLp (fun ω => ξ₀₁ ω - ξ₀₂ ω) 2 P :=
+  LevyStochCalc.BSDEJ.Linear.LinearFSDEJInt.memLp_initial_sub h₁.toLinear h₂.toLinear hT hb hX
 
 end LinearFSDEJInt
 
@@ -351,10 +279,8 @@ theorem measurable_uncurry (h : LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U) 
 /-- The value of a solution of the linear backward equation at the horizon is its terminal value,
 almost surely. -/
 theorem ae_eq_terminal (h : LinearBSDEJInt D ℱ hℱW hℱN T ξ φ Y Z U) (hT : 0 ≤ T) :
-    Y T =ᵐ[P] ξ := by
-  filter_upwards [h.eqn T ⟨hT, le_rfl⟩] with ω hω
-  rw [hω, integral_Icc_eq_integral_Ioc, Set.Ioc_self, setIntegral_empty]
-  ring
+    Y T =ᵐ[P] ξ :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt.ae_eq_terminal h.toLinear hT
 
 /-- **Linear combinations of solutions of the linear backward equation**: for real `a, c`,
 `(aY¹ + cY², aZ¹ + cZ², aU¹ + cU²)` solves the linear backward equation of `LinearBSDEJ` with
@@ -366,73 +292,8 @@ theorem linComb (h₁ : LinearBSDEJInt D ℱ hℱW hℱN T ξ₁ φ₁ Y₁ Z₁
     (hξ : MemLp (fun ω => a * ξ₁ ω + c * ξ₂ ω) 2 P) :
     LinearBSDEJ D ℱ hℱW hℱN T (fun ω => a * ξ₁ ω + c * ξ₂ ω)
       (fun ω s => a * φ₁ ω s + c * φ₂ ω s) (fun t ω => a * Y₁ t ω + c * Y₂ t ω)
-      (fun s ω j => a * Z₁ s ω j + c * Z₂ s ω j) (fun s ω e => a * U₁ s ω e + c * U₂ s ω e) := by
-  have hZm : ∀ j : Fin d,
-      Measurable (Function.uncurry fun ω s => a * Z₁ s ω j + c * Z₂ s ω j) := fun j =>
-    ((h₁.Z_meas j).const_mul a).add ((h₂.Z_meas j).const_mul c)
-  have hZp : ∀ j : Fin d,
-      Probability.ProgressivelyMeasurable ℱ fun ω s => a * Z₁ s ω j + c * Z₂ s ω j := fun j =>
-    ((continuous_const_mul a).comp_progressivelyMeasurable (mul_zero a) (h₁.Z_prog j)).add
-      ((continuous_const_mul c).comp_progressivelyMeasurable (mul_zero c) (h₂.Z_prog j))
-  have hZv : ∀ ω s, s ∉ Set.Icc (0 : ℝ) T → (fun j => a * Z₁ s ω j + c * Z₂ s ω j) = 0 :=
-    fun ω s hs => by
-      funext j
-      simp [h₁.Z_vanish ω s hs, h₂.Z_vanish ω s hs]
-  have hZq : ∀ j : Fin d, Brownian.Ito.energy P T
-      (fun ω s => a * Z₁ s ω j + c * Z₂ s ω j) ≠ ⊤ := fun j =>
-    Brownian.Ito.energy_add_ne_top ((h₁.Z_meas j).const_mul a) ((h₂.Z_meas j).const_mul c)
-      (Brownian.Ito.energy_const_mul_ne_top (h₁.Z_meas j) (h₁.Z_sq j) a)
-      (Brownian.Ito.energy_const_mul_ne_top (h₂.Z_meas j) (h₂.Z_sq j) c)
-  have hUm : Measurable fun p : Ω × ℝ × E => a * U₁ p.2.1 p.1 p.2.2 + c * U₂ p.2.1 p.1 p.2.2 :=
-    (h₁.U_meas.const_mul a).add (h₂.U_meas.const_mul c)
-  have hUp : Probability.MarkedProgressivelyMeasurable ℱ
-      fun ω s e => a * U₁ s ω e + c * U₂ s ω e :=
-    Poisson.Compensated.markedProgressivelyMeasurable_add
-      (Poisson.Compensated.markedProgressivelyMeasurable_const_mul h₁.U_prog a)
-      (Poisson.Compensated.markedProgressivelyMeasurable_const_mul h₂.U_prog c)
-  have hUv : ∀ ω s e, s ∉ Set.Icc (0 : ℝ) T → a * U₁ s ω e + c * U₂ s ω e = 0 :=
-    fun ω s e hs => by simp [h₁.U_vanish ω s e hs, h₂.U_vanish ω s e hs]
-  have hUq : Poisson.Compensated.markedEnergy P ν T
-      (fun ω s e => a * U₁ s ω e + c * U₂ s ω e) ≠ ⊤ :=
-    Poisson.Compensated.markedEnergy_add_ne_top (h₁.U_meas.const_mul a)
-      (h₂.U_meas.const_mul c)
-      (Poisson.Compensated.markedEnergy_const_mul_ne_top h₁.U_meas h₁.U_sq a)
-      (Poisson.Compensated.markedEnergy_const_mul_ne_top h₂.U_meas h₂.U_sq c)
-  refine
-    { Z_meas := hZm
-      Z_prog := hZp
-      Z_vanish := hZv
-      Z_sq := hZq
-      U_meas := hUm
-      U_prog := hUp
-      U_vanish := hUv
-      U_sq := hUq
-      φ_meas := (h₁.φ_meas.const_mul a).add (h₂.φ_meas.const_mul c)
-      φ_prog := ((continuous_const_mul a).comp_progressivelyMeasurable (mul_zero a)
-        h₁.φ_prog).add ((continuous_const_mul c).comp_progressivelyMeasurable (mul_zero c)
-        h₂.φ_prog)
-      φ_vanish := fun ω s hs => by simp [h₁.φ_vanish ω s hs, h₂.φ_vanish ω s hs]
-      φ_sq := hφ
-      ξ_sq := hξ
-      Y_adapted := fun t => ((h₁.Y_adapted t).const_mul a).add ((h₂.Y_adapted t).const_mul c)
-      Y_rightCont := fun ω t =>
-        ((h₁.Y_rightCont ω t).const_mul a).add ((h₂.Y_rightCont ω t).const_mul c)
-      eqn := ?_ }
-  intro t ht
-  have hW := fun r => multidimStochasticIntegral_linComb_ae D.W hℱW a c h₁.Z_meas h₂.Z_meas
-    h₁.Z_prog h₂.Z_prog (sq_int_global_of_vanishing h₁.Z_vanish h₁.Z_sq)
-    (sq_int_global_of_vanishing h₂.Z_vanish h₂.Z_sq) hZm hZp
-    (sq_int_global_of_vanishing hZv hZq) r
-  have hN := fun r => compensatedIntegral_linComb_ae D.N hℱN (φ₁ := fun ω s e => U₁ s ω e)
-    (φ₂ := fun ω s e => U₂ s ω e) a c h₁.U_meas h₂.U_meas h₁.U_prog h₂.U_prog
-    (marked_sq_int_global_of_vanishing h₁.U_vanish h₁.U_sq)
-    (marked_sq_int_global_of_vanishing h₂.U_vanish h₂.U_sq) hUm hUp
-    (marked_sq_int_global_of_vanishing hUv hUq) r
-  filter_upwards [h₁.eqn t ht, h₂.eqn t ht, hW T, hW t, hN T, hN t,
-    ae_setIntegral_linComb_of_integrableOn a c h₁.φ_int h₂.φ_int
-      (Set.Icc_subset_Icc ht.1 le_rfl)] with ω e₁ e₂ eWT eWt eNT eNt eφ
-  rw [e₁, e₂, eφ, eWT, eWt, eNT, eNt]
-  ring
+      (fun s ω j => a * Z₁ s ω j + c * Z₂ s ω j) (fun s ω e => a * U₁ s ω e + c * U₂ s ω e) :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt.linComb h₁.toLinear h₂.toLinear a c hφ hξ)
 
 /-- **The difference of two solutions of the linear backward equation** solves the linear
 backward equation of `LinearBSDEJ` with the differenced terminal value and drift, when the drift
@@ -443,10 +304,8 @@ theorem sub (h₁ : LinearBSDEJInt D ℱ hℱW hℱN T ξ₁ φ₁ Y₁ Z₁ U�
     (hξ : MemLp (fun ω => ξ₁ ω - ξ₂ ω) 2 P) :
     LinearBSDEJ D ℱ hℱW hℱN T (fun ω => ξ₁ ω - ξ₂ ω) (fun ω s => φ₁ ω s - φ₂ ω s)
       (fun t ω => Y₁ t ω - Y₂ t ω) (fun s ω j => Z₁ s ω j - Z₂ s ω j)
-      (fun s ω e => U₁ s ω e - U₂ s ω e) := by
-  simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using
-    h₁.linComb h₂ 1 (-1) (by simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using hφ)
-      (by simpa only [one_mul, neg_one_mul, ← sub_eq_add_neg] using hξ)
+      (fun s ω e => U₁ s ω e - U₂ s ω e) :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearBSDEJInt.sub h₁.toLinear h₂.toLinear hφ hξ)
 
 end LinearBSDEJInt
 

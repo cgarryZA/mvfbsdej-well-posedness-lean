@@ -7,6 +7,7 @@ import MVFBSDEJ.WellPosedness.Martingale.LocalIntegral
 import LevyStochCalc.Probability.OpenExitTime
 import LevyStochCalc.Ito.JumpCoefficientPredictableCriteria
 import LevyStochCalc.Martingale.LocalWeight
+import LevyStochCalc.Ito.ItoLevyMixedBounds
 
 /-!
 # Local integrals of integrands weighted by left limits
@@ -156,17 +157,8 @@ variable {ℱ : Filtration ℝ ‹MeasurableSpace Ω›}
 /-- A finite sum of progressively measurable processes is progressively measurable. -/
 theorem progressivelyMeasurable_finset_sum {ι : Type*} (s : Finset ι) {A : ι → Ω → ℝ → ℝ}
     (h : ∀ i ∈ s, ProgressivelyMeasurable ℱ (A i)) :
-    ProgressivelyMeasurable ℱ fun ω t => ∑ i ∈ s, A i ω t := by
-  intro t
-  have key : (fun p : Ω × ℝ => (Iic t).indicator (fun r => ∑ i ∈ s, A i p.1 r) p.2)
-      = ∑ i ∈ s, fun p : Ω × ℝ => (Iic t).indicator (A i p.1) p.2 := by
-    funext p
-    rw [Finset.sum_apply]
-    by_cases hp : p.2 ∈ Iic t
-    · simp only [indicator_of_mem hp]
-    · simp only [indicator_of_notMem hp, Finset.sum_const_zero]
-  rw [key]
-  exact Finset.stronglyMeasurable_sum s fun i hi => h i hi t
+    ProgressivelyMeasurable ℱ fun ω t => ∑ i ∈ s, A i ω t :=
+  LevyStochCalc.Ito.JumpFormula.progressivelyMeasurable_finset_sum s h
 
 /-- `(∑_k |a_k|)² ≤ n ∑_k a_k²`, in `[0, ∞]`. -/
 theorem nnnorm_sum_abs_sq_le {n : ℕ} (c : ℝ) (a : Fin n → ℝ) :

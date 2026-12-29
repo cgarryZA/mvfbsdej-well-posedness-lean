@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.BrownianPoisson.ItoLevy
+import LevyStochCalc.BSDEJ.LinearForward
 
 /-!
 # The linear forward equation with jumps
@@ -115,67 +116,36 @@ variable {D : LevyStochCalc.Driver.LevyDriver.{u, v, w} P d ν}
 
 namespace LinearFSDEJ
 
+/-- A solution of the linear forward equation is one in the sense of
+`LevyStochCalc.BSDEJ.Linear.LinearFSDEJ`. -/
+theorem toLinear (h : LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ) :
+    LevyStochCalc.BSDEJ.Linear.LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ :=
+  ⟨h.σ_meas, h.σ_prog, h.σ_vanish, h.σ_sq, h.γ_meas, h.γ_prog, h.γ_vanish, h.γ_sq, h.b_meas,
+    h.b_prog, h.b_vanish, h.b_sq, h.ξ₀_sq, h.X_adapted, h.X_rightCont, h.eqn⟩
+
+/-- A solution in the sense of `LevyStochCalc.BSDEJ.Linear.LinearFSDEJ` solves the linear
+forward equation. -/
+theorem ofLinear (h : LevyStochCalc.BSDEJ.Linear.LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ) :
+    LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ :=
+  ⟨h.σ_meas, h.σ_prog, h.σ_vanish, h.σ_sq, h.γ_meas, h.γ_prog, h.γ_vanish, h.γ_sq, h.b_meas,
+    h.b_prog, h.b_vanish, h.b_sq, h.ξ₀_sq, h.X_adapted, h.X_rightCont, h.eqn⟩
+
 /-- A solution of the linear forward equation starts at its initial value, almost surely. -/
 theorem initial_ae_eq (h : LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ) (hT : 0 ≤ T) :
-    X 0 =ᵐ[P] ξ₀ := by
-  filter_upwards [h.eqn 0 ⟨le_rfl, hT⟩,
-    Brownian.Multidim.MultidimBrownianMotion.stochasticIntegral_ae_zero_of_nonpos D.W ℱ hℱW σ
-      h.σ_meas h.σ_prog (sq_int_global_of_vanishing h.σ_vanish h.σ_sq) le_rfl,
-    Poisson.Compensated.stochasticIntegral_ae_zero_of_nonpos (φ := fun ω s e => γ s ω e) D.N
-      hℱN h.γ_meas h.γ_prog (marked_sq_int_global_of_vanishing h.γ_vanish h.γ_sq) le_rfl]
-    with ω h0 hW hN
-  simp only [Pi.zero_apply] at hW hN
-  rw [h0, hW, hN, Set.Icc_self, Measure.restrict_singleton, measure_singleton, zero_smul,
-    integral_zero_measure]
-  ring
+    X 0 =ᵐ[P] ξ₀ :=
+  LevyStochCalc.BSDEJ.Linear.LinearFSDEJ.initial_ae_eq h.toLinear hT
 
 /-- The value of a solution of the linear forward equation at the horizon is square
 integrable. -/
 theorem memLp_terminal (h : LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ) (hT : 0 ≤ T) :
-    MemLp (X T) 2 P := by
-  have hA : MemLp (fun ω => ∫ s in Set.Icc (0 : ℝ) T, b ω s) 2 P :=
-    Ito.SecondMoment.memLp_two_setIntegral h.b_meas hT h.b_sq.lt_top
-  have hB : MemLp (Brownian.Multidim.MultidimBrownianMotion.stochasticIntegral D.W ℱ hℱW σ
-      h.σ_meas h.σ_prog (sq_int_global_of_vanishing h.σ_vanish h.σ_sq) T) 2 P :=
-    memLp_finsetSum Finset.univ fun i _ =>
-      Brownian.Ito.stochasticIntegralBrownian_memLp (D.W.W i) ℱ (hℱW i) (fun ω s => σ s ω i)
-        (h.σ_meas i) (h.σ_prog i) (sq_int_global_of_vanishing h.σ_vanish h.σ_sq i) T
-  have hN : MemLp (Poisson.Compensated.stochasticIntegral D.N ℱ hℱN
-      (fun ω' s e => γ s ω' e) h.γ_meas h.γ_prog
-      (marked_sq_int_global_of_vanishing h.γ_vanish h.γ_sq) T) 2 P :=
-    Poisson.Compensated.stochasticIntegral_memLp D.N ℱ hℱN _ h.γ_meas h.γ_prog
-      (marked_sq_int_global_of_vanishing h.γ_vanish h.γ_sq) T
-  refine (((h.ξ₀_sq.add hA).add hB).add hN).ae_eq ?_
-  filter_upwards [h.eqn T ⟨hT, le_rfl⟩] with ω hω
-  rw [hω]
-  rfl
+    MemLp (X T) 2 P :=
+  LevyStochCalc.BSDEJ.Linear.LinearFSDEJ.memLp_terminal h.toLinear hT
 
 /-- **A solution of the linear forward equation solves the linear backward equation** with
 terminal value `X_T` and drift `−b`. -/
 theorem linearBSDEJ (h : LinearFSDEJ D ℱ hℱW hℱN T ξ₀ b X σ γ) (hT : 0 ≤ T) :
-    LinearBSDEJ D ℱ hℱW hℱN T (X T) (fun ω s => -b ω s) X σ γ where
-  Z_meas := h.σ_meas
-  Z_prog := h.σ_prog
-  Z_vanish := h.σ_vanish
-  Z_sq := h.σ_sq
-  U_meas := h.γ_meas
-  U_prog := h.γ_prog
-  U_vanish := h.γ_vanish
-  U_sq := h.γ_sq
-  φ_meas := h.b_meas.neg
-  φ_prog := continuous_neg.comp_progressivelyMeasurable neg_zero h.b_prog
-  φ_vanish ω s hs := by rw [h.b_vanish ω s hs, neg_zero]
-  φ_sq := by
-    simpa only [Brownian.Ito.energy, nnnorm_neg] using h.b_sq
-  ξ_sq := h.memLp_terminal hT
-  Y_adapted := h.X_adapted
-  Y_rightCont := h.X_rightCont
-  eqn t ht := by
-    filter_upwards [h.eqn t ht, h.eqn T ⟨ht.1.trans ht.2, le_rfl⟩,
-      driftLeg_ae_eq h.b_meas h.b_sq T, driftLeg_ae_eq h.b_meas h.b_sq t,
-      driftLeg_sub_ae h.b_meas h.b_sq ht.1 ht.2] with ω h1 h2 h3 h4 h5
-    rw [integral_neg]
-    linarith
+    LinearBSDEJ D ℱ hℱW hℱN T (X T) (fun ω s => -b ω s) X σ γ :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearFSDEJ.linearBSDEJ h.toLinear hT)
 
 end LinearFSDEJ
 
@@ -183,34 +153,8 @@ end LinearFSDEJ
 linear forward equation** with initial value `ξ₀` and drift `−φ`. -/
 theorem _root_.MVFBSDEJ.WellPosedness.BrownianPoisson.LinearBSDEJ.linearFSDEJ
     (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ X σ γ) (h0 : X 0 =ᵐ[P] ξ₀) (hT : 0 ≤ T) :
-    LinearFSDEJ D ℱ hℱW hℱN T ξ₀ (fun ω s => -φ ω s) X σ γ where
-  σ_meas := h.Z_meas
-  σ_prog := h.Z_prog
-  σ_vanish := h.Z_vanish
-  σ_sq := h.Z_sq
-  γ_meas := h.U_meas
-  γ_prog := h.U_prog
-  γ_vanish := h.U_vanish
-  γ_sq := h.U_sq
-  b_meas := h.φ_meas.neg
-  b_prog := continuous_neg.comp_progressivelyMeasurable neg_zero h.φ_prog
-  b_vanish ω s hs := by rw [h.φ_vanish ω s hs, neg_zero]
-  b_sq := by
-    simpa only [Brownian.Ito.energy, nnnorm_neg] using h.φ_sq
-  ξ₀_sq := (h.memLp_initial hT).ae_eq h0
-  X_adapted := h.Y_adapted
-  X_rightCont := h.Y_rightCont
-  eqn t ht := by
-    filter_upwards [h.eqn t ht, h.eqn 0 ⟨le_rfl, hT⟩, h0,
-      Brownian.Multidim.MultidimBrownianMotion.stochasticIntegral_ae_zero_of_nonpos D.W ℱ hℱW σ
-        h.Z_meas h.Z_prog (sq_int_global_of_vanishing h.Z_vanish h.Z_sq) le_rfl,
-      Poisson.Compensated.stochasticIntegral_ae_zero_of_nonpos (φ := fun ω s e => γ s ω e) D.N
-        hℱN h.U_meas h.U_prog (marked_sq_int_global_of_vanishing h.U_vanish h.U_sq) le_rfl,
-      driftLeg_ae_eq h.φ_meas h.φ_sq T, driftLeg_ae_eq h.φ_meas h.φ_sq t,
-      driftLeg_sub_ae h.φ_meas h.φ_sq ht.1 ht.2] with ω h1 h2 h3 h4 h5 h6 h7 h8
-    simp only [Pi.zero_apply] at h4 h5
-    rw [integral_neg]
-    linarith
+    LinearFSDEJ D ℱ hℱW hℱN T ξ₀ (fun ω s => -φ ω s) X σ γ :=
+  .ofLinear (LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.linearFSDEJ h.toLinear h0 hT)
 
 namespace LinearFSDEJ
 

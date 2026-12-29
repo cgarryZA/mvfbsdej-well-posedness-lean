@@ -5,6 +5,7 @@ Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.BrownianPoisson.Energy
 import MVFBSDEJ.WellPosedness.BrownianPoisson.SupBound
+import LevyStochCalc.BSDEJ.LinearEstimate
 
 /-!
 # The Brownian–Poisson `L²` estimate
@@ -60,45 +61,16 @@ theorem brownianPoisson_estimate (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z 
         + (∑ i : Fin d, Brownian.Ito.energy P T (fun ω s => Z s ω i))
         + Poisson.Compensated.markedEnergy P ν T (fun ω s e => U s ω e)
       ≤ ENNReal.ofReal (13 * Real.exp T + 3 * T)
-        * (∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P + Brownian.Ito.energy P T φ) := by
-  have hE := lintegral_sq_initial_add_energy_le (h.isItoLevyProcess_clampT hT) 𝒲
-    h.stronglyMeasurable_initial (h.memLp_initial hT.le) h.φ_meas h.φ_prog h.φ_vanish h.φ_sq hT
-  have hXT : ∫⁻ ω, (‖clampT T Y T ω‖₊ : ℝ≥0∞) ^ 2 ∂P = ∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P := by
-    refine lintegral_congr_ae ?_
-    filter_upwards [h.ae_eq_terminal hT.le] with ω hω
-    rw [clampT_apply, min_self, hω]
-  rw [hXT, add_assoc] at hE
-  have hS := h.lintegral_biSup_sq_le 𝒲 hℱ0 hnull hT
-  rw [add_assoc]
-  generalize ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2) ∂P = S at hS ⊢
-  generalize ∫⁻ ω, (‖Y 0 ω‖₊ : ℝ≥0∞) ^ 2 ∂P = a at hS hE
-  generalize (∑ i : Fin d, Brownian.Ito.energy P T (fun ω s => Z s ω i))
-    + Poisson.Compensated.markedEnergy P ν T (fun ω s e => U s ω e) = b at hS hE ⊢
-  generalize ∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P = x at hE ⊢
-  generalize Brownian.Ito.energy P T φ = f at hS hE ⊢
-  have h3 : 3 * a ≤ 13 * a := mul_le_mul_left (by norm_num) a
-  calc S + b ≤ 3 * a + 3 * (ENNReal.ofReal T * f) + 12 * b + b := add_le_add hS le_rfl
-    _ = 3 * a + 13 * b + 3 * (ENNReal.ofReal T * f) := by ring
-    _ ≤ 13 * a + 13 * b + 3 * (ENNReal.ofReal T * f) := by gcongr
-    _ = 13 * (a + b) + 3 * (ENNReal.ofReal T * f) := by ring
-    _ ≤ 13 * (ENNReal.ofReal (Real.exp T) * (x + f)) + 3 * (ENNReal.ofReal T * (x + f)) := by
-      gcongr
-      exact le_add_self
-    _ = ENNReal.ofReal (13 * Real.exp T + 3 * T) * (x + f) := by
-      rw [ENNReal.ofReal_add (by positivity) (by positivity), ENNReal.ofReal_mul (by norm_num),
-        ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_ofNat, ENNReal.ofReal_ofNat]
-      ring
+        * (∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P + Brownian.Ito.energy P T φ) :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.brownianPoisson_estimate h.toLinear 𝒲 hℱ0 hnull hT
 
 /-- A solution of the linear backward equation with square-integrable data lies in `S²(0, T)`:
 its squared running supremum over `[0, T]` has finite expectation. -/
 theorem lintegral_biSup_sq_lt_top (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y Z U)
     (𝒲 : D.CrossWitness ℱ) (hℱ0 : ∀ t : ℝ, t ≤ 0 → ℱ.rightCont 0 ≤ ℱ.rightCont t)
     (hnull : ∀ s : Set Ω, MeasurableSet s → P s = 0 → MeasurableSet[ℱ 0] s) (hT : 0 < T) :
-    ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2) ∂P < ⊤ := by
-  refine lt_of_le_of_lt (le_trans le_self_add le_self_add)
-    ((h.brownianPoisson_estimate 𝒲 hℱ0 hnull hT).trans_lt ?_)
-  exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top (ENNReal.add_lt_top.mpr
-    ⟨LevyStochCalc.Ito.SecondMoment.lintegral_sq_lt_top_of_memLp_two h.ξ_sq, h.φ_sq.lt_top⟩)
+    ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2) ∂P < ⊤ :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.lintegral_biSup_sq_lt_top h.toLinear 𝒲 hℱ0 hnull hT
 
 end LinearBSDEJ
 

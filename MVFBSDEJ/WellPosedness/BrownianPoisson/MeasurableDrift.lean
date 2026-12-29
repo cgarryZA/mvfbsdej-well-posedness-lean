@@ -6,6 +6,7 @@ Authors: Christian Garry
 import MVFBSDEJ.WellPosedness.System.TupleLeft
 import LevyStochCalc.Ito.JumpDiffusionAdapted
 import MVFBSDEJ.WellPosedness.Stability.PairDiff
+import LevyStochCalc.BSDEJ.LinearMeasurableDrift
 
 /-!
 # The Brownian–Poisson `L²` estimate for a jointly measurable drift
@@ -117,39 +118,16 @@ end Progressive
 everywhere. -/
 theorem tendsto_comp_clamp_nhdsGT_of_Ico {f : ℝ → ℝ} {T : ℝ}
     (hf : ∀ t ∈ Set.Ico (0 : ℝ) T, Tendsto f (𝓝[>] t) (𝓝 (f t))) (t : ℝ) :
-    Tendsto (fun s => f (max 0 (min s T))) (𝓝[>] t) (𝓝 (f (max 0 (min t T)))) := by
-  rcases lt_or_ge t 0 with ht | ht
-  · have h0 : max 0 (min t T) = 0 := max_eq_left ((min_le_left _ _).trans ht.le)
-    rw [h0]
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [Ioo_mem_nhdsGT ht] with s hs
-    rw [max_eq_left ((min_le_left _ _).trans hs.2.le)]
-  rcases lt_or_ge t T with htT | htT
-  · have hc : max 0 (min t T) = t := by rw [min_eq_left htT.le, max_eq_right ht]
-    rw [hc]
-    refine (hf t ⟨ht, htT⟩).congr' ?_
-    filter_upwards [Ioo_mem_nhdsGT htT] with s hs
-    rw [min_eq_left hs.2.le, max_eq_right (ht.trans hs.1.le)]
-  · refine tendsto_const_nhds.congr' ?_
-    filter_upwards [self_mem_nhdsWithin] with s (hs : t < s)
-    rw [min_eq_right (htT.trans hs.le), min_eq_right htT]
+    Tendsto (fun s => f (max 0 (min s T))) (𝓝[>] t) (𝓝 (f (max 0 (min t T)))) :=
+  LevyStochCalc.BSDEJ.Linear.tendsto_comp_clamp_nhdsGT_of_Ico hf t
 
 /-- The squared supremum over `[0, T]` of a process with measurable slices on `[0, T]` and paths
 right-continuous on `[0, T)` is measurable. -/
 theorem measurable_biSup_sq_of_Ico {Ω : Type*} [MeasurableSpace Ω] {Y : ℝ → Ω → ℝ} {T : ℝ}
     (hT : 0 ≤ T) (hm : ∀ t ∈ Set.Icc (0 : ℝ) T, Measurable (Y t))
     (hrc : ∀ ω, ∀ t ∈ Set.Ico (0 : ℝ) T, Tendsto (fun s => Y s ω) (𝓝[>] t) (𝓝 (Y t ω))) :
-    Measurable fun ω => ⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2 := by
-  have hcl : ∀ t : ℝ, max 0 (min t T) ∈ Set.Icc (0 : ℝ) T := fun t =>
-    ⟨le_max_left _ _, max_le hT (min_le_right _ _)⟩
-  have h := measurable_biSup_sq_of_rightContinuous hT (M := fun t => Y (max 0 (min t T)))
-    (fun t => hm _ (hcl t)) fun ω t => tendsto_comp_clamp_nhdsGT_of_Ico (hrc ω) t
-  have heq : (fun ω => ⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2)
-      = fun ω => ⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y (max 0 (min t T)) ω‖₊ : ℝ≥0∞) ^ 2 :=
-    funext fun ω => iSup_congr fun t => iSup_congr fun ht => by
-      rw [min_eq_left ht.2, max_eq_right ht.1]
-  rw [heq]
-  exact h
+    Measurable fun ω => ⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2 :=
+  LevyStochCalc.BSDEJ.Linear.measurable_biSup_sq_of_Ico hT hm hrc
 
 universe u v w
 
@@ -197,170 +175,9 @@ theorem exists_linearBSDEJ_of_measurable [ℱ.IsRightContinuous]
       ∧ Brownian.Ito.energy P T ψ = Brownian.Ito.energy P T φ
       ∧ (∀ᵐ ω ∂P, ψ ω =ᵐ[volume.restrict (Set.Icc (0 : ℝ) T)] φ ω)
       ∧ ∀ t ∈ Set.Icc (0 : ℝ) T, Y' t = Y t := by
-  classical
-  have hrc : ℱ.rightCont = ℱ := Filtration.IsRightContinuous.eq
-  have hneg : ∀ t : ℝ, t ≤ 0 → ℱ 0 ≤ ℱ t := fun t ht => by
-    simpa only [hrc] using hℱ0 t ht
-  have hnullt : ∀ t : ℝ, ∀ s : Set Ω, MeasurableSet s → P s = 0 → MeasurableSet[ℱ t] s :=
-    fun t s hs h0 => by
-      rcases le_total 0 t with ht | ht
-      · exact ℱ.mono ht _ (hnull s hs h0)
-      · exact hneg t ht _ (hnull s hs h0)
-  have hT0 : (0 : ℝ) ∈ Set.Icc (0 : ℝ) T := ⟨le_rfl, hT.le⟩
-  -- the sample points with an integrable drift path
-  set S := integrablePaths φ T with hSdef
-  have hSm : MeasurableSet S := measurableSet_integrablePaths hφm
-  have hSae : ∀ᵐ ω ∂P, ω ∈ S := ae_mem_integrablePaths hφm hφs
-  -- the drift cut to `S × [0, T]`
-  set φ₀ : Ω → ℝ → ℝ := fun ω s => (S ×ˢ Set.Icc (0 : ℝ) T).indicator (Function.uncurry φ) (ω, s)
-    with hφ₀
-  have hφ₀m : Measurable (Function.uncurry φ₀) := hφm.indicator (hSm.prod measurableSet_Icc)
-  have hφ₀S : ∀ ω ∈ S, ∀ s ∈ Set.Icc (0 : ℝ) T, φ₀ ω s = φ ω s := fun ω hω s hs => by
-    simp only [hφ₀, Set.indicator_of_mem (Set.mk_mem_prod hω hs), Function.uncurry_apply_pair]
-  have hφ₀out : ∀ ω s, s ∉ Set.Icc (0 : ℝ) T → φ₀ ω s = 0 := fun ω s hs => by
-    simp only [hφ₀]
-    exact Set.indicator_of_notMem (fun h => hs (Set.mem_prod.mp h).2) _
-  have hφ₀i : ∀ ω, Integrable (φ₀ ω) := by
-    intro ω
-    by_cases hω : ω ∈ S
-    · have he : φ₀ ω = (Set.Icc (0 : ℝ) T).indicator (φ ω) := by
-        funext s
-        by_cases hs : s ∈ Set.Icc (0 : ℝ) T
-        · rw [hφ₀S ω hω s hs, Set.indicator_of_mem hs]
-        · rw [hφ₀out ω s hs, Set.indicator_of_notMem hs]
-      rw [he, integrable_indicator_iff measurableSet_Icc]
-      exact hω
-    · have he : φ₀ ω = 0 := by
-        funext s
-        simp only [hφ₀, Pi.zero_apply]
-        exact Set.indicator_of_notMem (fun h => hω (Set.mem_prod.mp h).1) _
-      rw [he]
-      exact integrable_zero _ _ _
-  -- the stochastic integrals, and the primitive of the drift, are adapted
-  set I := Brownian.Multidim.MultidimBrownianMotion.stochasticIntegral D.W ℱ hℱW Z hZm hZp
-    (sq_int_global_of_vanishing hZv hZs) with hIdef
-  set J := Poisson.Compensated.stochasticIntegral D.N ℱ hℱN (fun ω' s e => U s ω' e) hUm hUp
-    (marked_sq_int_global_of_vanishing hUv hUs) with hJdef
-  have hIa : ∀ t, Measurable[ℱ t] (I t) := fun t =>
-    (Brownian.Multidim.MultidimBrownianMotion.stronglyAdapted_stochasticIntegral D.W ℱ hℱW Z hZm
-      hZp (sq_int_global_of_vanishing hZv hZs) t).measurable
-  have hJa : ∀ t, Measurable[ℱ t] (J t) := fun t => by
-    have h := Poisson.Compensated.stochasticIntegral_adapted D.N ℱ hℱN (fun ω' s e => U s ω' e)
-      hUm hUp (marked_sq_int_global_of_vanishing hUv hUs) t
-    rw [hrc] at h
-    exact h
-  have hIm : ∀ t, Measurable (I t) := fun t => (hIa t).mono (ℱ.le t) le_rfl
-  have hJm : ∀ t, Measurable (J t) := fun t => (hJa t).mono (ℱ.le t) le_rfl
-  have hPm : ∀ t, Measurable fun ω => ∫ s in (0 : ℝ)..t, φ₀ ω s := fun t => by
-    simp only [intervalIntegral]
-    exact (hφ₀m.stronglyMeasurable.integral_prod_right'
-        (ν := volume.restrict (Set.Ioc (0 : ℝ) t))).measurable.sub
-      (hφ₀m.stronglyMeasurable.integral_prod_right'
-        (ν := volume.restrict (Set.Ioc t (0 : ℝ)))).measurable
-  -- the primitive of the cut drift is adapted
-  have hint : ∀ ω ∈ S, ∀ a b, 0 ≤ a → a ≤ b → b ≤ T → IntervalIntegrable (φ ω) volume a b :=
-    fun ω hω a b ha hab hb => (intervalIntegrable_iff_integrableOn_Icc_of_le hab).mpr
-      ((show IntegrableOn (φ ω) (Set.Icc (0 : ℝ) T) volume from hω).mono_set
-        (Set.Icc_subset_Icc ha hb))
-  have hIcc : ∀ ω a b, a ≤ b → ∫ s in Set.Icc a b, φ ω s = ∫ s in a..b, φ ω s :=
-    fun ω a b hab => by rw [intervalIntegral.integral_of_le hab, integral_Icc_eq_integral_Ioc]
-  have hPaT : ∀ t, 0 < t → t ≤ T → Measurable[ℱ t] fun ω => ∫ s in (0 : ℝ)..t, φ₀ ω s := by
-    intro t ht0 htT
-    have htI : t ∈ Set.Icc (0 : ℝ) T := ⟨ht0.le, htT⟩
-    refine Probability.measurable_of_ae_eq_of_null_sets (hnullt t) (hPm t)
-      (g := fun ω => Y 0 ω - Y t ω - I 0 ω + I t ω - J 0 ω + J t ω) ?_ ?_
-    · have h0 : ℱ 0 ≤ ℱ t := ℱ.mono ht0.le
-      exact (((((hYa 0 hT0).mono h0 le_rfl).sub (hYa t htI)).sub ((hIa 0).mono h0 le_rfl)).add
-        (hIa t)).sub ((hJa 0).mono h0 le_rfl) |>.add (hJa t)
-    · filter_upwards [heq t htI, heq 0 hT0, hSae] with ω h1 h2 hω
-      have e1 : ∫ s in (0 : ℝ)..t, φ₀ ω s = ∫ s in (0 : ℝ)..t, φ ω s :=
-        intervalIntegral.integral_congr fun s hs => by
-          rw [Set.uIcc_of_le ht0.le] at hs
-          exact hφ₀S ω hω s ⟨hs.1, hs.2.trans htT⟩
-      have e4 := intervalIntegral.integral_add_adjacent_intervals
-        (hint ω hω 0 t le_rfl ht0.le htT) (hint ω hω t T ht0.le htT le_rfl)
-      rw [hIcc ω t T htT] at h1
-      rw [hIcc ω 0 T hT.le] at h2
-      rw [e1]
-      linarith
-  have hPa : ∀ t, Measurable[ℱ t] fun ω => ∫ s in (0 : ℝ)..t, φ₀ ω s := by
-    intro t
-    rcases le_or_gt t 0 with ht0 | ht0
-    · have h0 : (fun ω => ∫ s in (0 : ℝ)..t, φ₀ ω s) = fun _ => 0 := by
-        funext ω
-        refine (intervalIntegral.integral_congr_ae ?_).trans intervalIntegral.integral_zero
-        filter_upwards [compl_mem_ae_iff.mpr (measure_singleton (0 : ℝ))] with s hs hsI
-        rw [Set.uIoc_of_ge ht0] at hsI
-        have hs' : s < 0 := lt_of_le_of_ne hsI.2 hs
-        exact hφ₀out ω s fun h => absurd h.1 (not_le.mpr hs')
-      rw [h0]
-      exact measurable_const
-    rcases le_or_gt t T with htT | htT
-    · exact hPaT t ht0 htT
-    · have he : (fun ω => ∫ s in (0 : ℝ)..t, φ₀ ω s) = fun ω => ∫ s in (0 : ℝ)..T, φ₀ ω s := by
-        funext ω
-        rw [← intervalIntegral.integral_add_adjacent_intervals (b := T)
-          (hφ₀i ω).intervalIntegrable (hφ₀i ω).intervalIntegrable]
-        have hz : ∫ s in T..t, φ₀ ω s = 0 := by
-          refine (intervalIntegral.integral_congr_ae (Eventually.of_forall fun s hsI => ?_)).trans
-            intervalIntegral.integral_zero
-          rw [Set.uIoc_of_le htT.le] at hsI
-          exact hφ₀out ω s fun h => absurd h.2 (not_le.mpr hsI.1)
-        rw [hz, add_zero]
-      rw [he]
-      exact (hPaT T hT le_rfl).mono (ℱ.mono htT.le) le_rfl
-  -- the progressive version of the drift, cut to `[0, T]`
-  obtain ⟨ψ, -, hψp, hψe⟩ := exists_progressive_ae_eq hφ₀i hPa
-  set ψ' : Ω → ℝ → ℝ := fun ω s => (Set.Icc (0 : ℝ) T).indicator (ψ ω) s with hψ'
-  have hψ'p : Probability.ProgressivelyMeasurable ℱ ψ' :=
-    progressivelyMeasurable_indicator_of_measurableSet hψp measurableSet_Icc
-  have hψ'φ : ∀ ω ∈ S, ψ' ω =ᵐ[volume.restrict (Set.Icc (0 : ℝ) T)] φ ω := fun ω hω => by
-    filter_upwards [ae_restrict_mem measurableSet_Icc, ae_restrict_of_ae (hψe ω)] with s hs h
-    simp only [hψ', Set.indicator_of_mem hs, h, hφ₀S ω hω s hs]
-  have hE : Brownian.Ito.energy P T ψ' = Brownian.Ito.energy P T φ := by
-    unfold Brownian.Ito.energy
-    exact lintegral_congr_ae (hSae.mono fun ω hω =>
-      lintegral_congr_ae ((hψ'φ ω hω).mono fun s hs => by simp only [hs]))
-  have hI' : ∀ ω ∈ S, ∀ t ∈ Set.Icc (0 : ℝ) T,
-      ∫ s in Set.Icc t T, ψ' ω s = ∫ s in Set.Icc t T, φ ω s := fun ω hω t ht =>
-    integral_congr_ae (ae_restrict_of_ae_restrict_of_subset (Set.Icc_subset_Icc ht.1 le_rfl)
-      (hψ'φ ω hω))
-  -- the solution frozen outside `[0, T]`
-  set Y' : ℝ → Ω → ℝ := fun t ω => Y (max 0 (min t T)) ω with hY'
-  have hclamp : ∀ t ∈ Set.Icc (0 : ℝ) T, max 0 (min t T) = t := fun t ht => by
-    rw [min_eq_left ht.2, max_eq_right ht.1]
-  have hlin : LinearBSDEJ D ℱ hℱW hℱN T ξ ψ' Y' Z U :=
-    { Z_meas := hZm
-      Z_prog := hZp
-      Z_vanish := hZv
-      Z_sq := hZs
-      U_meas := hUm
-      U_prog := hUp
-      U_vanish := hUv
-      U_sq := hUs
-      φ_meas := hψ'p.measurable_uncurry
-      φ_prog := hψ'p
-      φ_vanish := fun ω s hs => Set.indicator_of_notMem hs _
-      φ_sq := by rw [hE]; exact hφs
-      ξ_sq := hξ
-      Y_adapted := fun t => by
-        change Measurable[ℱ t] (Y (max 0 (min t T)))
-        rcases lt_or_ge t 0 with ht | ht
-        · rw [max_eq_left ((min_le_left _ _).trans ht.le)]
-          exact (hYa 0 hT0).mono (hneg t ht.le) le_rfl
-        rcases le_or_gt t T with htT | htT
-        · rw [hclamp t ⟨ht, htT⟩]
-          exact hYa t ⟨ht, htT⟩
-        · rw [min_eq_right htT.le, max_eq_right hT.le]
-          exact (hYa T ⟨hT.le, le_rfl⟩).mono (ℱ.mono htT.le) le_rfl
-      Y_rightCont := fun ω t => tendsto_comp_clamp_nhdsGT_of_Ico (hYr ω) t
-      eqn := fun t ht => by
-        filter_upwards [heq t ht, hSae] with ω h hω
-        change Y (max 0 (min t T)) ω = _
-        rw [hclamp t ht, hI' ω hω t ht]
-        exact h }
-  exact ⟨ψ', Y', hlin, hE, hSae.mono hψ'φ,
-    fun t ht => funext fun ω => by simp only [hY', hclamp t ht]⟩
+  obtain ⟨ψ, Y', h, hψ⟩ := LevyStochCalc.BSDEJ.Linear.exists_linearBSDEJ_of_measurable hℱ0 hnull hT
+    hZm hZp hZv hZs hUm hUp hUv hUs hφm hφs hξ hYa hYr heq
+  exact ⟨ψ, Y', .ofLinear h, hψ⟩
 
 /-- **The Brownian–Poisson `L²` estimate for a jointly measurable drift** (Lemma 4.1). Over a
 right-continuous filtration carrying the driver, whose null sets lie in its time-`0` field, whose
@@ -398,17 +215,9 @@ theorem brownianPoisson_estimate_of_measurable [ℱ.IsRightContinuous] (𝒲 : D
         + (∑ i : Fin d, Brownian.Ito.energy P T (fun ω s => Z s ω i))
         + Poisson.Compensated.markedEnergy P ν T (fun ω s e => U s ω e)
       ≤ ENNReal.ofReal (13 * Real.exp T + 3 * T)
-        * (∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P + Brownian.Ito.energy P T φ) := by
-  obtain ⟨ψ, Y', hlin, hE, -, hY'⟩ := exists_linearBSDEJ_of_measurable hℱ0 hnull hT hZm hZp hZv
-    hZs
+        * (∫⁻ ω, (‖ξ ω‖₊ : ℝ≥0∞) ^ 2 ∂P + Brownian.Ito.energy P T φ) :=
+  LevyStochCalc.BSDEJ.Linear.brownianPoisson_estimate_of_measurable 𝒲 hℱ0 hnull hT hZm hZp hZv hZs
     hUm hUp hUv hUs hφm hφs hξ hYa hYr heq
-  have key := hlin.brownianPoisson_estimate 𝒲 hℱ0 hnull hT
-  have hsup : ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y' t ω‖₊ : ℝ≥0∞) ^ 2) ∂P
-      = ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y t ω‖₊ : ℝ≥0∞) ^ 2) ∂P := by
-    refine lintegral_congr fun ω => iSup_congr fun t => iSup_congr fun ht => ?_
-    simp only [hY' t ht]
-  rw [hsup, hE] at key
-  exact key
 
 /-- **The Brownian–Poisson `L²` estimate in `ℝᵐ`, for a jointly measurable drift** (Lemma 4.1),
 under the hypotheses of `brownianPoisson_estimate_of_measurable` for each coordinate `k`:
@@ -445,32 +254,8 @@ theorem brownianPoisson_estimate_vec_of_measurable [ℱ.IsRightContinuous] (𝒲
         + (∑ k, ∑ i : Fin d, Brownian.Ito.energy P T (fun ω s => Z k s ω i))
         + ∑ k, Poisson.Compensated.markedEnergy P ν T (fun ω s e => U k s ω e)
       ≤ ENNReal.ofReal (13 * Real.exp T + 3 * T)
-        * (∫⁻ ω, (Stability.esq fun k => ξ k ω) ∂P + ∑ k, Brownian.Ito.energy P T (φ k)) := by
-  have key := fun k => brownianPoisson_estimate_of_measurable 𝒲 hℱ0 hnull hT (hZm k) (hZp k)
-    (hZv k) (hZs k) (hUm k) (hUp k) (hUv k) (hUs k) (hφm k) (hφs k) (hξ k) (hYa k) (hYr k)
-    (heq k)
-  have hsm : ∀ k, Measurable fun ω => ⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y k t ω‖₊ : ℝ≥0∞) ^ 2 :=
-    fun k => measurable_biSup_sq_of_Ico hT.le (fun t ht => (hYa k t ht).mono (ℱ.le t) le_rfl)
-      (hYr k)
-  have hsup : ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, Stability.esq fun k => Y k t ω) ∂P
-      ≤ ∑ k, ∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y k t ω‖₊ : ℝ≥0∞) ^ 2) ∂P := by
-    rw [← lintegral_finsetSum _ fun k _ => hsm k]
-    refine lintegral_mono fun ω => iSup₂_le fun t ht => ?_
-    exact Finset.sum_le_sum fun k _ =>
-      le_iSup₂ (f := fun t (_ : t ∈ Set.Icc (0 : ℝ) T) => (‖Y k t ω‖₊ : ℝ≥0∞) ^ 2) t ht
-  have hξe : ∫⁻ ω, (Stability.esq fun k => ξ k ω) ∂P
-      = ∑ k, ∫⁻ ω, (‖ξ k ω‖₊ : ℝ≥0∞) ^ 2 ∂P := by
-    simp only [Stability.esq]
-    exact lintegral_finsetSum' _ fun k _ =>
-      (hξ k).aestronglyMeasurable.aemeasurable.nnnorm.coe_nnreal_ennreal.pow_const 2
-  calc _ ≤ ∑ k, (∫⁻ ω, (⨆ t ∈ Set.Icc (0 : ℝ) T, (‖Y k t ω‖₊ : ℝ≥0∞) ^ 2) ∂P
-          + (∑ i : Fin d, Brownian.Ito.energy P T (fun ω s => Z k s ω i))
-          + Poisson.Compensated.markedEnergy P ν T (fun ω s e => U k s ω e)) := by
-        rw [Finset.sum_add_distrib, Finset.sum_add_distrib]
-        gcongr
-    _ ≤ ∑ k, ENNReal.ofReal (13 * Real.exp T + 3 * T)
-          * (∫⁻ ω, (‖ξ k ω‖₊ : ℝ≥0∞) ^ 2 ∂P + Brownian.Ito.energy P T (φ k)) :=
-        Finset.sum_le_sum fun k _ => key k
-    _ = _ := by rw [← Finset.mul_sum, Finset.sum_add_distrib, hξe]
+        * (∫⁻ ω, (Stability.esq fun k => ξ k ω) ∂P + ∑ k, Brownian.Ito.energy P T (φ k)) :=
+  LevyStochCalc.BSDEJ.Linear.brownianPoisson_estimate_vec_of_measurable 𝒲 hℱ0 hnull hT hZm hZp hZv
+    hZs hUm hUp hUv hUs hφm hφs hξ hYa hYr heq
 
 end MVFBSDEJ.WellPosedness.BrownianPoisson

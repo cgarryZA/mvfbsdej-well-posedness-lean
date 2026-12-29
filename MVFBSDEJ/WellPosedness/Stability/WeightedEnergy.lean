@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.Stability.ForwardEq
+import LevyStochCalc.BSDEJ.LinearWeightedEnergy
 
 /-!
 # The weighted second-moment identity of the linear equations
@@ -45,13 +46,8 @@ variable {Ω : Type u} [MeasurableSpace Ω] {E : Type v} [MeasurableSpace E]
 /-- **Young's inequality in expectation**: `2 a 𝔼[x y] ≤ a² 𝔼[x²] + 𝔼[y²]` for square-integrable
 `x`, `y`. -/
 theorem two_mul_integral_mul_le {x y : Ω → ℝ} (hx : MemLp x 2 P) (hy : MemLp y 2 P) (a : ℝ) :
-    2 * a * ∫ ω, x ω * y ω ∂P ≤ a ^ 2 * ∫ ω, x ω * x ω ∂P + ∫ ω, y ω * y ω ∂P := by
-  have hxy : Integrable (fun ω => x ω * y ω) P := hx.integrable_mul hy
-  have hxx : Integrable (fun ω => x ω * x ω) P := hx.integrable_mul hx
-  have hyy : Integrable (fun ω => y ω * y ω) P := hy.integrable_mul hy
-  rw [← integral_const_mul, ← integral_const_mul, ← integral_add (hxx.const_mul _) hyy]
-  exact integral_mono (hxy.const_mul _) ((hxx.const_mul _).add hyy) fun ω => by
-    nlinarith [sq_nonneg (a * x ω - y ω)]
+    2 * a * ∫ ω, x ω * y ω ∂P ≤ a ^ 2 * ∫ ω, x ω * x ω ∂P + ∫ ω, y ω * y ω ∂P :=
+  LevyStochCalc.BSDEJ.Linear.two_mul_integral_mul_le hx hy a
 
 variable [IsProbabilityMeasure P] [SigmaFinite ν]
   {D : LevyStochCalc.Driver.LevyDriver.{u, v, w} P d ν}
@@ -72,16 +68,8 @@ theorem _root_.MVFBSDEJ.WellPosedness.BrownianPoisson.LinearBSDEJ.exp_mul_integr
       = ∫ ω, Y 0 ω * Y 0 ω ∂P + ∫ s in Set.Icc (0 : ℝ) T, Real.exp (β * s)
           * (β * ∫ ω, Y s ω * Y s ω ∂P + 2 * ∫ ω, Y s ω * -φ ω s ∂P
             + (∑ j : Fin d, (∫⁻ ω, (‖Z s ω j‖₊ : ℝ≥0∞) ^ 2 ∂P).toReal)
-            + (∫⁻ ω, ∫⁻ e, (‖U s ω e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂P).toReal) := by
-  have key := Ito.SecondMoment.integral_exp_mul_self_eq_of_isItoLevyProcess
-    (h.isItoLevyProcess_clampT hT) 𝒲 h.stronglyMeasurable_initial (h.memLp_initial hT.le)
-    h.φ_meas.neg (continuous_neg.comp_progressivelyMeasurable neg_zero h.φ_prog)
-    (fun T' _ => neg_drift_sq_int_global h.φ_vanish h.φ_sq T') β hT
-  rw [clampT_apply_of_le (le_refl T)] at key
-  rw [key]
-  congr 1
-  refine setIntegral_congr_fun measurableSet_Icc fun s hs => ?_
-  simp only [clampT_apply_of_le hs.2]
+            + (∫⁻ ω, ∫⁻ e, (‖U s ω e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂P).toReal) :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.exp_mul_integral_mul_self_eq h.toLinear 𝒲 β hT
 
 /-- The time integrand of the weighted identity of a solution of the linear backward equation is
 integrable on `[0, T]`. -/
@@ -90,26 +78,8 @@ theorem _root_.MVFBSDEJ.WellPosedness.BrownianPoisson.LinearBSDEJ.integrableOn_e
     IntegrableOn (fun s => Real.exp (β * s)
       * (β * ∫ ω, Y s ω * Y s ω ∂P + 2 * ∫ ω, Y s ω * -φ ω s ∂P
         + (∑ j : Fin d, (∫⁻ ω, (‖Z s ω j‖₊ : ℝ≥0∞) ^ 2 ∂P).toReal)
-        + (∫⁻ ω, ∫⁻ e, (‖U s ω e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂P).toReal)) (Set.Icc (0 : ℝ) T) := by
-  have hI := h.isItoLevyProcess_clampT hT
-  have hbq : ∀ T' : ℝ, 0 < T' → ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T',
-      (‖-φ ω s‖₊ : ℝ≥0∞) ^ 2 ∂volume ∂P < ⊤ := fun T' _ =>
-    neg_drift_sq_int_global h.φ_vanish h.φ_sq T'
-  have hbp : Probability.ProgressivelyMeasurable ℱ fun ω s => -φ ω s :=
-    continuous_neg.comp_progressivelyMeasurable neg_zero h.φ_prog
-  have hA := Ito.SecondMoment.integrableOn_integral_mul_self hI 𝒲 h.stronglyMeasurable_initial
-    (h.memLp_initial hT.le) h.φ_meas.neg hbp hbq hT
-  have hB := Ito.SecondMoment.integrableOn_integral_mul_drift hI (h.memLp_initial hT.le)
-    h.φ_meas.neg hbp hbq hT
-  have hC : IntegrableOn (fun s => ∑ j : Fin d, (∫⁻ ω, (‖Z s ω j‖₊ : ℝ≥0∞) ^ 2 ∂P).toReal)
-      (Set.Icc (0 : ℝ) T) :=
-    integrable_finsetSum _ fun j _ => Ito.SecondMoment.integrableOn_toReal_lintegral
-      (Ito.SecondMoment.measurable_uncurry_sq_diffusion hI j) (hI.σ_sq j T hT)
-  have hG := Ito.SecondMoment.integrableOn_toReal_lintegral
-    (Ito.SecondMoment.measurable_uncurry_lintegral_sq_jump hI) (hI.γ_sq T hT)
-  refine (Ito.SecondMoment.integrableOn_exp_mul β ((((hA.const_mul β).add
-    (hB.const_mul 2)).add hC).add hG)).congr_fun (fun s hs => ?_) measurableSet_Icc
-  simp only [Pi.add_apply, clampT_apply_of_le hs.2]
+        + (∫⁻ ω, ∫⁻ e, (‖U s ω e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂P).toReal)) (Set.Icc (0 : ℝ) T) :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.integrableOn_exp_mul_rate h.toLinear 𝒲 β hT
 
 end Backward
 

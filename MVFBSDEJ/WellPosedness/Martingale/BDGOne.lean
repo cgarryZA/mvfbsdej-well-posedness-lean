@@ -10,6 +10,7 @@ import MVFBSDEJ.WellPosedness.Martingale.Lenglart
 import MVFBSDEJ.WellPosedness.Martingale.EnergyHitting
 import MVFBSDEJ.WellPosedness.Martingale.PathSup
 import LevyStochCalc.Martingale.BDGOne
+import LevyStochCalc.Brownian.ItoLinear
 
 /-!
 # The Burkholder–Davis–Gundy inequality at `p = 1` for the stochastic integrals
@@ -49,9 +50,8 @@ universe u v
 variable {Ω : Type u} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {d : ℕ}
 
 /-- `(‖x‖₊)² = (x²)⁺` in `[0, ∞]`. -/
-theorem nnnorm_sq_eq_ofReal (x : ℝ) : ((‖x‖₊ : ℝ≥0∞)) ^ 2 = ENNReal.ofReal (x ^ 2) := by
-  rw [← enorm_eq_nnnorm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _), Real.norm_eq_abs,
-    sq_abs]
+theorem nnnorm_sq_eq_ofReal (x : ℝ) : ((‖x‖₊ : ℝ≥0∞)) ^ 2 = ENNReal.ofReal (x ^ 2) :=
+  LevyStochCalc.Brownian.Ito.sq_nnnorm_eq_ofReal_sq x
 
 section Brownian
 

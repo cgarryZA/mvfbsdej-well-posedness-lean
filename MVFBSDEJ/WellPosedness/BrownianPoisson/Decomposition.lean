@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Christian Garry
 -/
 import MVFBSDEJ.WellPosedness.BrownianPoisson.ItoLevy
+import LevyStochCalc.BSDEJ.LinearDecomposition
 
 /-!
 # The forward decomposition of a solution up to indistinguishability
@@ -47,40 +48,8 @@ theorem ae_forall_Icc_eq_of_rightContinuous {Y R : ℝ → Ω → ℝ} (hT : 0 �
     (h : ∀ t ∈ Set.Icc (0 : ℝ) T, Y t =ᵐ[P] R t)
     (hY : ∀ (ω : Ω) (t : ℝ), Tendsto (fun s => Y s ω) (𝓝[>] t) (𝓝 (Y t ω)))
     (hR : ∀ (ω : Ω) (t : ℝ), Tendsto (fun s => R s ω) (𝓝[>] t) (𝓝 (R t ω))) :
-    ∀ᵐ ω ∂P, ∀ t ∈ Set.Icc (0 : ℝ) T, Y t ω = R t ω := by
-  have hmem : ∀ q : ℚ, max (0 : ℝ) (min T (q : ℝ)) ∈ Set.Icc (0 : ℝ) T :=
-    fun _ => ⟨le_max_left _ _, max_le hT (min_le_left _ _)⟩
-  have hrat : ∀ᵐ ω ∂P, ∀ q : ℚ,
-      Y (max (0 : ℝ) (min T (q : ℝ))) ω = R (max (0 : ℝ) (min T (q : ℝ))) ω :=
-    ae_all_iff.mpr fun q => h _ (hmem q)
-  filter_upwards [hrat, h T ⟨hT, le_rfl⟩] with ω hω hωT
-  intro t ht
-  rcases eq_or_lt_of_le ht.2 with heq | htT
-  · rw [heq]
-    exact hωT
-  have hex : ∀ n : ℕ, ∃ q : ℚ, t < (q : ℝ) ∧ (q : ℝ) < min (t + 1 / ((n : ℝ) + 1)) T := by
-    intro n
-    refine exists_rat_btwn (lt_min ?_ htT)
-    have hpos : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
-    linarith
-  choose q hq1 hq2 using hex
-  have hq0 : ∀ n, (0 : ℝ) ≤ (q n : ℝ) := fun n => le_of_lt (lt_of_le_of_lt ht.1 (hq1 n))
-  have hqT : ∀ n, (q n : ℝ) ≤ T := fun n => le_of_lt (lt_of_lt_of_le (hq2 n) (min_le_right _ _))
-  have hclamp : ∀ n, max (0 : ℝ) (min T (q n : ℝ)) = (q n : ℝ) := fun n => by
-    rw [min_eq_right (hqT n), max_eq_right (hq0 n)]
-  have htend : Tendsto (fun n : ℕ => (q n : ℝ)) atTop (𝓝 t) := by
-    have hz : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 1)) atTop (𝓝 0) :=
-      tendsto_one_div_add_atTop_nhds_zero_nat
-    have hup : Tendsto (fun n : ℕ => t + 1 / ((n : ℝ) + 1)) atTop (𝓝 t) := by
-      simpa using (tendsto_const_nhds (x := t)).add hz
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hup
-      (fun n => (hq1 n).le) (fun n => le_of_lt (lt_of_lt_of_le (hq2 n) (min_le_left _ _)))
-  have hsw : Tendsto (fun n : ℕ => (q n : ℝ)) atTop (𝓝[>] t) :=
-    tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ htend
-      (Eventually.of_forall fun n => hq1 n)
-  refine tendsto_nhds_unique (((hY ω t).comp hsw).congr fun n => ?_) ((hR ω t).comp hsw)
-  have hn := hω (q n)
-  rwa [hclamp n] at hn
+    ∀ᵐ ω ∂P, ∀ t ∈ Set.Icc (0 : ℝ) T, Y t ω = R t ω :=
+  LevyStochCalc.BSDEJ.Linear.ae_forall_Icc_eq_of_rightContinuous hT h hY hR
 
 namespace LinearBSDEJ
 
@@ -96,18 +65,8 @@ theorem ae_forall_eq_decomposition (h : LinearBSDEJ D ℱ hℱW hℱN T ξ φ Y 
         + Poisson.Compensated.stochasticIntegral D.N ℱ hℱN (fun ω' s e => U s ω' e) h.U_meas
           h.U_prog (marked_sq_int_global_of_vanishing h.U_vanish h.U_sq) t ω)
     (hMrc : ∀ (ω : Ω) (t : ℝ), Tendsto (fun s => M s ω) (𝓝[>] t) (𝓝 (M t ω))) :
-    ∀ᵐ ω ∂P, ∀ t ∈ Set.Icc (0 : ℝ) T, Y t ω = Y 0 ω - driftLeg φ T t ω + M t ω := by
-  have hIL := h.isItoLevyProcess_clampT hT
-  refine ae_forall_Icc_eq_of_rightContinuous hT.le (fun t ht => ?_) h.Y_rightCont
-    (fun ω t => ?_)
-  · filter_upwards [hIL.decomposition t ht.1, driftLeg_ae_eq h.φ_meas h.φ_sq t, hMae t]
-      with ω h1 h2 h3
-    rw [clampT_apply_of_le ht.2 Y] at h1
-    rw [h1, h2, h3, integral_neg]
-    ring
-  · have hA : Tendsto (fun s => driftLeg φ T s ω) (𝓝[>] t) (𝓝 (driftLeg φ T t ω)) :=
-      ((continuous_driftLeg h.φ_vanish ω).tendsto t).mono_left nhdsWithin_le_nhds
-    exact (tendsto_const_nhds.sub hA).add (hMrc ω t)
+    ∀ᵐ ω ∂P, ∀ t ∈ Set.Icc (0 : ℝ) T, Y t ω = Y 0 ω - driftLeg φ T t ω + M t ω :=
+  LevyStochCalc.BSDEJ.Linear.LinearBSDEJ.ae_forall_eq_decomposition h.toLinear hT hMae hMrc
 
 end LinearBSDEJ
 
